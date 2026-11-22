@@ -80,6 +80,27 @@ These existed only in the `.bak2` snapshot and are now merged into the mainline:
 - Four stale op-name references in descriptions (`github_push_files`,
   `github_list_issue_fields`, `github_search_pull_requests`, `github_api`).
 
+## 2.3.4 — 2026-11-22
+
+### Fixed — `get_tree` reported the COMMIT sha as `tree_sha`
+
+`git/trees/{branch}` answers with the **commit** sha in its `sha` field (verified:
+`git/trees/main` → `"sha":"2b176b7…"`, while the commit's tree is `8182291…`), and
+`get_tree` echoed that as `tree_sha` — so the field disagreed with
+`git rev-parse HEAD^{tree}` whenever the caller named a branch. Found while pushing
+this repo to GitHub and comparing tree hashes.
+
+Now the ref is resolved to its commit's tree first (`commits/{ref}`, which accepts a
+branch name, tag or SHA — `git/commits/{sha}` does not accept branch names, and
+`git/trees/{branch}` is the endpoint that lies). A `path`-scoped query still reports
+the SUBTREE's own sha, and if `ref` is already a tree sha the commit lookup 404s and
+GitHub's answer is kept.
+
+### Tests
+
+100 checks (94 offline + 6 live). The live tree_sha check compares `get_tree`'s
+`tree_sha` against `get_commit`'s `commit.tree.sha` for the same ref.
+
 ## 2.3.3 — 2026-11-22
 
 Seven issues from the field report `D:\AI逆向平台\github_op-问题报告-20261122.md`, each verified

@@ -804,6 +804,12 @@ if (process.env.DSH_GITHUB_LIVE === '1') {
     ok(summary.data?.summary && summary.data.summary.files >= 1, JSON.stringify(summary.data).slice(0, 200));
     ok(!Array.isArray(summary.data.items), 'summary mode must not return rows');
   });
+  // git/trees/{branch} answers with the COMMIT sha in its `sha` field; echoing
+  // it as tree_sha made the field disagree with git rev-parse HEAD^{tree}.
+  const head = await live({ op: 'get_commit', owner: 'octocat', repo: 'Hello-World', sha: 'master', fields: 'sha,commit.tree.sha' });
+  check('REGRESSION: tree_sha is the TREE sha, not the commit sha', () => {
+    eq(summary.data.tree_sha, head.data?.commit?.tree?.sha, 'tree_sha must be the commit tree');
+  });
   try { await live({ op: 'raw', endpoint: 'repos/octocat/Hello-World/actions/runs/99999999999/logs' }); }
   catch (e) {
     const t = String(e.message);
