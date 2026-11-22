@@ -1,0 +1,20 @@
+{
+  "name": "dsh-github-lite",
+  "description": "Lean GitHub access for DSH: one injected tool (github_op) whose `op` selects the operation — 166 ops covering the official github-mcp default toolset plus Actions, Projects v2, Codespaces, Gists, notifications, repo settings and 30 deletions — plus op=discover to search a built-in catalog of 1242 REST endpoints, and op=raw / op=graphql as escape hatches. One small static schema instead of 60+ tool registrations keeps the prompt-cache prefix byte-stable. Pair with the github-ops skill for the op cookbook.",
+  "version": "2.3.3",
+  "type": "module",
+  "license": "MIT",
+  "main": "./lib/index.js",
+  "files": [
+    "lib",
+    "cordis.patch.yml"
+  ],
+  "scripts": {
+    "test": "node test/run.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

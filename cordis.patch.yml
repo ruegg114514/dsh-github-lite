@@ -1,0 +1,28 @@
+# cordis.patch.yml — dsh-github-lite: the whole GitHub surface behind ONE tool.
+#
+# The plugin registers exactly one tool — `github_op` — whose `op` argument
+# selects the operation: 166 named ops (every upstream github-mcp
+# default-toolset capability plus Actions, Projects v2, Codespaces, Gists,
+# notifications, repo settings and 30 deletions) plus the `raw` / `graphql` /
+# `discover` escape hatches.
+#
+# Why one tool and not 60+: every registered tool contributes its schema to the
+# model-facing tools array, which sits at the FRONT of the prompt-cache key.
+# Registering 60+ tools means ~10K tokens of schema in every session AND any
+# change to the tool set invalidates the cache for every live session. One tool
+# with a static schema (~6.0K tokens, 173 params) keeps the cache prefix
+# byte-stable.
+#
+# That budget is ENFORCED: test/run.mjs fails when the serialized tool definition
+# exceeds 25,600 bytes, because "one small schema" was the entire point and it had
+# drifted to 6.9K tokens while nobody measured it.
+#
+# The operation catalogue (each op's parameters, examples, pitfalls) lives in the
+# `github-ops` skill, which loads on demand.
+#
+# Reads GITHUB_TOKEN from process.env or $DSH_HOME/.env at call time.
+
+- insert:
+    - id: github-op
+      name: dsh-github-lite
+      config: {}
