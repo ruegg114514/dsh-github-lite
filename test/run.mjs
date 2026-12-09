@@ -607,6 +607,27 @@ check('REGRESSION: a terminal 0-job run is not told to wait', () => {
   ok(/startup_failure/.test(run), 'startup_failure (the classic 0-job failure) is not explained');
   ok(/actions\/permissions/.test(run), 'does not point at the Actions-permissions check');
 });
+check('REGRESSION: delete_file refuses a DIRECTORY path with an exit, before deleting', () => {
+  // The field report: an agent deleted "docs" (a 0-byte FILE created by a path
+  // bug) and read the 422 "is a directory" as "delete everything under it",
+  // cascading 60+ real files away. The op now probes the path type first.
+  const run = String(OPS.delete_file.run);
+  ok(/is a DIRECTORY/.test(run), 'no directory refusal in delete_file');
+  ok(/GitHub has no one-call recursive delete/.test(run), 'the error does not explain the no-recursive-delete rule');
+  ok(/nothing was deleted/.test(run), 'the error does not state that nothing was deleted');
+});
+check('REGRESSION: delete_file refuses a stale sha with the current one', () => {
+  const run = String(OPS.delete_file.run);
+  ok(/does not match the current blob/.test(run), 'no sha-mismatch guard');
+  ok(/Re-read it with get_file_contents/.test(run), 'no recovery hint in the sha-mismatch error');
+});
+check('REGRESSION: the delete_file probe is not projected (dir shape must survive)', () => {
+  // rest() normalizes a bare array into {items,count}; a `fields` probe consumed
+  // the signal and the dir check never fired. The probe must use detail:true.
+  const run = String(OPS.delete_file.run);
+  ok(/detail: true/.test(run.split('Type-check BEFORE the DELETE')[1].split('const body')[0]), 'probe still projected');
+});
+
 check('REGRESSION: get_tree implements the documented summary mode', () => {
   ok('summary' in OPS.get_tree.params, 'summary is not a declared parameter');
   const run = String(OPS.get_tree.run);

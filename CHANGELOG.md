@@ -80,6 +80,53 @@ These existed only in the `.bak2` snapshot and are now merged into the mainline:
 - Four stale op-name references in descriptions (`github_push_files`,
   `github_list_issue_fields`, `github_search_pull_requests`, `github_api`).
 
+## 2.3.6 — 2026-12-09
+
+From a second field report (ai-security-platform push). **Before changing any
+code, all three claimed defects were re-tested against this version on a
+throwaway branch** — none reproduced: multi-level keys (`.github/workflows/ci.yml`)
+and leading dots land verbatim, `content_map` multi-level keys carry their
+content, and GitHub itself refuses to delete a directory path. The report's
+symptoms match the pre-2.3.5 bugs (the reporter's host was still running the old
+module) plus two operator-side misreads. What the report DID expose, and what was
+fixed:
+
+### Fixed — `delete_file` guards (defense in depth)
+
+- **A directory path is refused BEFORE the DELETE**, listing the entries and
+  stating "nothing was deleted" — with the escape hatch (per-file deletes, or an
+  `op=raw` base_tree with `{path, sha: null}` entries). GitHub's own 422 "is not
+  a file" is what an agent previously misread as "delete everything under it",
+  cascading 60+ real files away.
+- **A stale sha is refused with the CURRENT sha** and a re-read hint, instead of
+  GitHub's bare 409.
+- Subtlety worth recording: the type probe originally requested a `fields`
+  projection — but `rest()` normalizes a bare array (the DIRECTORY shape) into
+  `{items,count}` before the check sees it, so the directory branch never fired
+  and the probe added nothing. The probe now runs `detail: true`.
+
+### Verified-not-broken (documented so nobody re-reports them)
+
+`push_files` path handling: `.github/workflows/ci.yml`, `.gitignore-probe`,
+`docs-probe/INDEX.md`, and content_map multi-level/dot keys all land verbatim
+with correct content (throwaway-branch experiment, read back byte-exact).
+
+### Skill rewritten where it lagged the code
+
+- `push_files` / `content_map` type table (the two past incidents), directory
+  expansion, `expected_head` concurrency guard;
+- `delete_file` = ONE file, directory refusal, sha as optimistic lock, plus an
+  incident note in the delete-behaviour section;
+- the schema-cost claim (2.5K → the real 6.0K with its enforced budget);
+- RATE LIMIT now documented as quota-based (not message-based), and the
+  PERMISSION row no longer contradicts it;
+- op=raw 404 suggestions: same-endpoint echo removed + the run-logs hint.
+
+### Tests
+
+98 offline + 7 live (was 95+6): the three delete_file guards and their
+no-deletion guarantee.
+
 ## 2.3.5 — 2026-12-09
 
 From a field report: `push_files` with `files: { "services": "" }` failed as
