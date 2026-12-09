@@ -80,6 +80,37 @@ These existed only in the `.bak2` snapshot and are now merged into the mainline:
 - Four stale op-name references in descriptions (`github_push_files`,
   `github_list_issue_fields`, `github_search_pull_requests`, `github_api`).
 
+## 2.3.5 — 2026-12-09
+
+From a field report: `push_files` with `files: { "services": "" }` failed as
+`EISDIR: illegal operation on a directory, read` — the empty string resolved to
+the CWD, `existsSync` passed (directories exist), and `readFileSync` exploded
+with no key name and no hint.
+
+### Fixed
+
+- **An empty `files` value is now a named-key `BAD ARGUMENTS`** raised BEFORE any
+  network call, explaining the `files` (repo-path → local path) vs `content_map`
+  (repo-path → inline text) split and offering the exact corrected call.
+- **A nonexistent local path names the key too** ("files[\"src/x.js\"] → … does not
+  exist"), not a bare ENOENT from the middle of a push.
+- **A DIRECTORY value now expands.** `files: { "services": "D:/proj/services" }`
+  uploads every file under it (recursive, `.git`/`node_modules` skipped) at
+  `services/<relative path>` — the reported caller's actual intent. The result
+  receipt includes `expanded_directories` with per-directory counts.
+- **And the first expansion implementation had its own bug, caught by the live
+  probe before it shipped clean:** the walk started at `""`, so
+  `files: { "services": dir }` landed `README.md` at the repo ROOT and overwrote
+  it. The walk now starts from the repo-path prefix; verified end-to-end on a
+  throwaway branch (files at `services/README.md`, `services/app.py`,
+  `services/sub/util.py`), then the probe's stray files were removed from `main`
+  and the clobbered README restored.
+
+### Tests
+
+95 offline checks (was 93), including guards for the empty-value error, the
+prefixed walk, and the receipt field.
+
 ## 2.3.4 — 2026-11-22
 
 ### Fixed — `get_tree` reported the COMMIT sha as `tree_sha`

@@ -566,6 +566,25 @@ check('REGRESSION: a failed file WRITE is offered other writes, not readers', ()
   const alts2 = mod.alternativesFor('commit_file');
   ok(alts2[0] === 'push_files', 'commit_file should be offered push_files first');
 });
+check('REGRESSION: an empty files value is a named-key BAD ARGUMENTS, not EISDIR', () => {
+  // files: { services: "" } resolved to the CWD and readFileSync blew up with
+  // "EISDIR: illegal operation on a directory, read" — no key name, no hint.
+  const run = String(OPS.push_files.run);
+  ok(/is empty\. files maps a repo path/.test(run), 'no empty-value guard');
+  ok(/use content_map/.test(run), 'the error does not point at content_map');
+});
+check('REGRESSION: a directory value expands under the repo-path prefix', () => {
+  // The first implementation started the walk at "" — files: {"services": dir}
+  // landed services/README.md at the repo ROOT and overwrote the real README.
+  const run = String(OPS.push_files.run);
+  ok(/walk\(resolved, repoPath\)/.test(run), 'walk does not start from the repo-path prefix');
+  ok(!/walk\(resolved, ''\)/.test(run), 'the empty-prefix walk is still there');
+  ok(/expanded_directories/.test(run), 'the receipt does not report which values were directories');
+  ok(readdirSyncImported(), 'readdirSync missing from imports');
+});
+function readdirSyncImported() {
+  return /import \{[^}]*readdirSync[^}]*\} from 'node:fs';/.test(src);
+}
 check('REGRESSION: content_map refuses a local path before anything is written', () => {
   const run = String(OPS.push_files.run);
   ok(/looksLikeLocalPath/.test(run), 'no path-shape guard in push_files');
