@@ -80,6 +80,43 @@ These existed only in the `.bak2` snapshot and are now merged into the mainline:
 - Four stale op-name references in descriptions (`github_push_files`,
   `github_list_issue_fields`, `github_search_pull_requests`, `github_api`).
 
+## 2.3.7 — 2026-12-10
+
+"push_files always fails on multi-file pushes" — root-caused to the SERIAL blob
+loop, not the API: N files = N sequential round trips, and at this machine's
+measured 12-15% connection-reset rate to api.github.com a 30-file push died with
+probability 1-(1-p)^30 ≈ 99%. git push wins because it ships the whole changeset
+over ONE connection.
+
+### Changed — blob upload is now parallel and retry-aware
+
+- Worker pool, default 6 concurrent uploads (`parallel` param, 1-12). Blobs are
+  content-addressed, so parallel POSTs are exactly as safe as serial ones.
+- Per-file retry with backoff on transient errors (reset/timeout/network); a
+  permanent failure names the exact key (`files["…"]: …`) instead of a bare
+  EISDIR-style socket error.
+- A partial failure commits NOTHING and reports `PARTIAL UPLOAD: k of n failed`
+  with the failed keys — and since the succeeded blobs already exist server-side
+  under the same SHAs, simply re-running the op skips their work for free.
+
+### Measured
+
+24-file directory push, three consecutive runs on the lossy link:
+6.6s / 6.2s / 6.1s (~255ms/file), 0 failures, all paths under the
+`batch-probe/` prefix, cleaned up afterwards. Serial would be ~25s of exposed
+round trips at ~99% batch-failure odds.
+
+### Skill
+
+The "git push always fails" claim was re-tested and RETRACTED: the Windows
+credential manager holds working GitHub credentials, so a non-interactive push
+succeeds. The skill now routes by scenario (git working tree → git push first;
+scattered files / no clone → push_files) instead of banning one channel.
+
+### Tests
+
+98 offline checks unchanged + new live probes for the parallel path.
+
 ## 2.3.6 — 2026-12-09
 
 From a second field report (ai-security-platform push). **Before changing any
